@@ -224,6 +224,95 @@ void ModelCSourceGen<Base>::generateSparseReverseOneSourcesNoAtomics(const std::
 
 template<class Base>
 void ModelCSourceGen<Base>::generateReverseOneSources() {
+    if (_loopTapes.empty()) {
+        using std::vector;
+
+        size_t m = _fun.Range();
+        size_t n = _fun.Domain();
+
+        const std::string jobName = "model (dense reverse one sweep)";
+        startingJob("'" + jobName + "'", JobTimer::GRAPH);
+
+        CodeHandler<Base> handler;
+        handler.setJobTimer(_jobTimer);
+
+        vector<CGBase> indVars(n);
+        handler.makeVariables(indVars);
+        if (_x.size() > 0) {
+            for (size_t i = 0; i < n; i++) {
+                indVars[i].setValue(_x[i]);
+            }
+        }
+
+        vector<CGBase> py(m);
+        handler.makeVariables(py);
+        if (_x.size() > 0) {
+            for (size_t i = 0; i < m; i++) {
+                py[i].setValue(Base(1.0));
+            }
+        }
+
+        _fun.Forward(0, indVars);
+        vector<CGBase> dw = _fun.Reverse(1, py);
+        CPPADCG_ASSERT_UNKNOWN(dw.size() == n);
+        if (const char* skipBeginEnv = std::getenv("MUPEE_CPPADCG_REVERSE_ONE_SKIP_COL_BEGIN")) {
+            const char* skipEndEnv = std::getenv("MUPEE_CPPADCG_REVERSE_ONE_SKIP_COL_END");
+            const size_t skipBegin = static_cast<size_t>(std::strtoull(skipBeginEnv, nullptr, 10));
+            const size_t skipEnd = skipEndEnv
+                ? static_cast<size_t>(std::strtoull(skipEndEnv, nullptr, 10))
+                : skipBegin;
+            for (size_t j = skipBegin; j < skipEnd && j < dw.size(); ++j) {
+                dw[j] = Base(0);
+            }
+        }
+
+        finishedJob();
+
+        LanguageC<Base> langC(_baseTypeName);
+        langC.setMaxAssignmentsPerFunction(_maxAssignPerFunc, &_sources);
+        langC.setMaxOperationsPerAssignment(_maxOperationsPerAssignment);
+        langC.setParameterPrecision(_parameterPrecision);
+
+        _cache.str("");
+        _cache << _name << "_" << FUNCTION_REVERSE_ONE << "_sweep";
+        const std::string sweep_function(_cache.str());
+        langC.setGenerateFunction(sweep_function);
+
+        std::ostringstream code;
+        std::unique_ptr<VariableNameGenerator<Base> > nameGen(createVariableNameGenerator("px"));
+        LangCDefaultHessianVarNameGenerator<Base> nameGenHess(nameGen.get(), "py", n);
+        handler.generateCode(code, langC, dw, nameGenHess, _atomicFunctions, jobName);
+
+        _cache.str("");
+        _cache << _name << "_" << FUNCTION_REVERSE_ONE;
+        const std::string model_function(_cache.str());
+        _cache.str("");
+
+        const std::string argsDcl = langC.generateDefaultFunctionArgumentsDcl();
+        _cache << LanguageC<Base>::ATOMICFUN_STRUCT_DEFINITION << "\n"
+                "\n"
+                "void " << sweep_function << "(" << argsDcl << ");\n"
+                "\n";
+        LanguageC<Base>::printFunctionDeclaration(_cache, "int", model_function, {_baseTypeName + " const x[]",
+                                                                                  _baseTypeName + " const ty[]",
+                                                                                  _baseTypeName + " px[]",
+                                                                                  _baseTypeName + " const py[]",
+                                                                                  langC.generateArgumentAtomicDcl()});
+        _cache << " {\n"
+                "   " << _baseTypeName << " const * in[2];\n"
+                "   " << _baseTypeName << "* out[1];\n"
+                "   (void)ty;\n"
+                "   in[0] = x;\n"
+                "   in[1] = py;\n"
+                "   out[0] = px;\n"
+                "   " << sweep_function << "(in, out, atomicFun);\n"
+                "   return 0;\n"
+                "}\n";
+        _sources[model_function + ".c"] = _cache.str();
+        _cache.str("");
+        return;
+    }
+
     size_t m = _fun.Range();
     size_t n = _fun.Domain();
 

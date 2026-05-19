@@ -90,6 +90,7 @@ static_assert(false,
 // system dependent files
 #include <cppad/cg/model/system/system.hpp>
 #include <cppad/cg/model/system/linux_system.hpp>
+#include <cppad/cg/model/system/windows_system.hpp>
 
 // ---------------------------------------------------------------------------
 // some utilities
@@ -233,12 +234,29 @@ static_assert(false,
 #include <cppad/cg/model/compiler/abstract_c_compiler.hpp>
 #include <cppad/cg/model/compiler/gcc_compiler.hpp>
 #include <cppad/cg/model/compiler/clang_compiler.hpp>
+#include <cppad/cg/model/compiler/msvc_compiler.hpp>
 
 // model source code generation helpers
+#if !defined(_WIN32)
 #include <cppad/cg/model/threadpool/pthread_pool_c.hpp>
+#else
+#define CPPADCG_PTHREAD_POOL_C_FILE ""
+#endif
+#if defined(_WIN32)
+#define CPPADCG_PTHREAD_POOL_H_FILE ""
+#else
 #include <cppad/cg/model/threadpool/pthread_pool_h.hpp>
+#endif
+#if !defined(_WIN32)
 #include <cppad/cg/model/threadpool/openmp_c.hpp>
+#else
+#define CPPADCG_OPENMP_C_FILE ""
+#endif
+#if defined(_WIN32)
+#define CPPADCG_OPENMP_H_FILE ""
+#else
 #include <cppad/cg/model/threadpool/openmp_h.hpp>
+#endif
 #include <cppad/cg/model/model_c_source_gen.hpp>
 #include <cppad/cg/model/model_c_source_gen_impl.hpp>
 #include <cppad/cg/model/model_library_c_source_gen.hpp>
@@ -270,6 +288,11 @@ static_assert(false,
 #include <cppad/cg/model/dynamic_lib/linux/linux_dynamiclib_model.hpp>
 #include <cppad/cg/model/dynamic_lib/linux/linux_dynamiclib.hpp>
 #include <cppad/cg/model/dynamic_lib/linux/linux_dynamic_model_library_processor.hpp>
+
+// automated dynamic library creation for Windows
+#include <cppad/cg/model/dynamic_lib/windows/windows_dynamiclib_model.hpp>
+#include <cppad/cg/model/dynamic_lib/windows/windows_dynamiclib.hpp>
+#include <cppad/cg/model/dynamic_lib/windows/windows_dynamic_model_library_processor.hpp>
 
 #endif
 

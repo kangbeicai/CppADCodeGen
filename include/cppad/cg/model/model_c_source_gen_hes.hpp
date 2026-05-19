@@ -414,7 +414,7 @@ std::string ModelCSourceGen<Base>::generateSparseHessianRev2MultiThreadSource(co
                 "   " << _baseTypeName << " const * inLocal[3];\n"
                 "   " << _baseTypeName << " inLocal1 = 1;\n"
                 "   " << _baseTypeName << " * outLocal[1];\n"
-                "   " << _baseTypeName << " compressed[" << it.second.indexes.size() << "];\n"
+                "   " << _baseTypeName << " compressed[" << (it.second.indexes.empty() ? 1 : it.second.indexes.size()) << "];\n"
                 "   " << _baseTypeName << " * hess = out[0];\n"
                 "\n"
                 "   inLocal[0] = in[0];\n"

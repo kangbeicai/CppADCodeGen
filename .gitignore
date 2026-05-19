@@ -1,6 +1,8 @@
 #
 # directories for compilation
 /build
+/build-cmake
+/_install
 /cmake-build-debug
 /obj-x86_64-linux-gnu
 
@@ -44,6 +46,12 @@ junk.sh
 # binary/compiled files
 *.[oa]
 *.so
+*.dll
+*.exe
+*.exp
+*.lib
+*.obj
+*.pdb
 
 # IDE files
 /nbproject/
@@ -72,6 +80,11 @@ junk.sh
 /example/dynamic_linux
 /example/source_generation
 /example/cppadcg_sources
+
+# local code generation smoke output
+/codegen_cache
+/cppadcg_sources
+/cppadcg_tmp
 
 # python
 *.pyc

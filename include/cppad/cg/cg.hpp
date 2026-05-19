@@ -203,34 +203,34 @@ protected:
     /**
      * order determining functions
      */
-    friend bool GreaterThanZero <Base> (const CG<Base>& x);
-    friend bool GreaterThanOrZero <Base> (const CG<Base>& x);
-    friend bool LessThanZero <Base> (const CG<Base>& x);
-    friend bool LessThanOrZero <Base> (const CG<Base>& x);
-    friend bool abs_geq <Base> (const CG<Base>& x, const CG<Base>& y);
+    friend bool CppAD::GreaterThanZero <Base> (const CG<Base>& x);
+    friend bool CppAD::GreaterThanOrZero <Base> (const CG<Base>& x);
+    friend bool CppAD::LessThanZero <Base> (const CG<Base>& x);
+    friend bool CppAD::LessThanOrZero <Base> (const CG<Base>& x);
+    friend bool CppAD::abs_geq <Base> (const CG<Base>& x, const CG<Base>& y);
 
     // EqualOpSeq function
-    friend bool EqualOpSeq <Base> (const CG<Base>& u, const CG<Base>& v);
+    friend bool CppAD::EqualOpSeq <Base> (const CG<Base>& u, const CG<Base>& v);
 
     // NearEqual function
-    friend bool NearEqual <Base> (const CG<Base>& x, const CG<Base>& y, const Base& r, const Base& a);
-    friend bool NearEqual <Base> (const Base& x, const CG<Base>& y, const Base& r, const Base& a);
-    friend bool NearEqual <Base> (const CG<Base>& x, const Base& y, const Base& r, const Base& a);
+    friend bool CppAD::NearEqual <Base> (const CG<Base>& x, const CG<Base>& y, const Base& r, const Base& a);
+    friend bool CppAD::NearEqual <Base> (const Base& x, const CG<Base>& y, const Base& r, const Base& a);
+    friend bool CppAD::NearEqual <Base> (const CG<Base>& x, const Base& y, const Base& r, const Base& a);
 
     // CondExp function
-    friend CG<Base> CondExp<Base>(CGOpCode op,
+    friend CG<Base> CppAD::CondExp<Base>(CGOpCode op,
             const CG<Base>& left,
             const CG<Base>& right,
             const CG<Base>& trueCase,
             const CG<Base>& falseCase,
             bool (*compare)(const Base&, const Base&));
 
-    friend CG<Base> sign<Base>(const CG<Base>& x);
+    friend CG<Base> CppAD::sign<Base>(const CG<Base>& x);
 
     /**
      * math functions
      */
-    friend CG<Base> pow<Base>(const CG<Base> &x, const CG<Base> &y);
+    friend CG<Base> CppAD::pow<Base>(const CG<Base> &x, const CG<Base> &y);
     friend CG<Base> abs<Base>(const CG<Base>& var);
     friend CG<Base> fabs<Base>(const CG<Base>& var);
     friend CG<Base> acos<Base>(const CG<Base>& var);

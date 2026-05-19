@@ -52,6 +52,8 @@ public:
         std::string linkerName = "-install_name";
 #elif CPPAD_CG_SYSTEM_LINUX
         std::string linkerName = "-soname";
+#else
+        std::string linkerName;
 #endif
         std::string linkerFlags = "-Wl," + linkerName + "," + system::filenameFromPath(library);
         for (size_t i = 0; i < this->_linkFlags.size(); i++)

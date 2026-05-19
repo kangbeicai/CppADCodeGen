@@ -170,6 +170,14 @@ template<class Base>
 class LinuxDynamicLib;
 #endif
 
+#if CPPAD_CG_SYSTEM_WIN
+template<class Base>
+class WindowsDynamicLibModel;
+
+template<class Base>
+class WindowsDynamicLib;
+#endif
+
 /***************************************************************************
  * Index reduction classes
  **************************************************************************/

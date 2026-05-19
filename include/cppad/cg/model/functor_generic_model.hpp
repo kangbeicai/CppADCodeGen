@@ -44,6 +44,8 @@ protected:
     std::vector<const Base*> _in;
     std::vector<const Base*> _inHess;
     std::vector<Base*> _out;
+    std::vector<size_t> _sparsityRowBuffer;
+    std::vector<size_t> _sparsityColBuffer;
     LangCAtomicFun _atomicFuncArg;
     std::vector<std::string> _atomicNames; // names of the atomic/external functions required by this model
     std::vector<ExternalFunctionWrapper<Base>* > _atomic;
@@ -103,6 +105,8 @@ public:
             _in(std::move(other._in)),
             _inHess(std::move(other._inHess)),
             _out(std::move(other._out)),
+            _sparsityRowBuffer(std::move(other._sparsityRowBuffer)),
+            _sparsityColBuffer(std::move(other._sparsityColBuffer)),
             _atomicFuncArg{this, &atomicForward, &atomicReverse},
             _atomicNames(std::move(other._atomicNames)),
             _atomic(std::move(other._atomic)),
@@ -478,7 +482,7 @@ public:
             return; //nothing to do
 
         unsigned long const* pos;
-        size_t nnz = 0;
+        unsigned long nnz = 0;
 
         _ty.resize(_m);
         Base* compressed = &_ty[0];
@@ -488,10 +492,10 @@ public:
 
         for (size_t ej = 0; ej < tx1Nnz; ej++) {
             size_t j = idx[ej];
-            (*_forwardOneSparsity)(j, &pos, &nnz);
+            (*_forwardOneSparsity)(static_cast<unsigned long>(j), &pos, &nnz);
 
             _inHess[1] = &tx1[ej];
-            int ret = (*_sparseForwardOne)(j, &_inHess[0], &_out[0], _atomicFuncArg);
+            int ret = (*_sparseForwardOne)(static_cast<unsigned long>(j), &_inHess[0], &_out[0], _atomicFuncArg);
 
             CPPADCG_ASSERT_KNOWN(ret == 0, "First-order forward mode failed.") // generic failure
 
@@ -503,6 +507,20 @@ public:
 
     bool isReverseOneAvailable() override {
         return _reverseOne != nullptr;
+    }
+
+    bool ReverseOneRaw(const Base tx[],
+                       const Base ty[],
+                       Base px[],
+                       const Base py[]) {
+        CPPADCG_ASSERT_KNOWN(_isLibraryReady, ERROR_LIBRARY_NOT_READY)
+        CPPADCG_ASSERT_KNOWN(_reverseOne != nullptr, "No reverse one function defined in the dynamic library")
+        CPPADCG_ASSERT_KNOWN(_missingAtomicFunctions == 0, "Some atomic functions used by the compiled model have not been specified yet")
+
+        int ret = (*_reverseOne)(tx, ty, px, py, _atomicFuncArg);
+
+        CPPADCG_ASSERT_KNOWN(ret == 0, "First-order reverse mode failed.")
+        return ret == 0;
     }
 
     void ReverseOne(ArrayView<const Base> tx,
@@ -544,7 +562,7 @@ public:
             return; //nothing to do
 
         unsigned long const* pos;
-        size_t nnz = 0;
+        unsigned long nnz = 0;
 
         _px.resize(_n);
         Base* compressed = &_px[0];
@@ -554,10 +572,10 @@ public:
 
         for (size_t ei = 0; ei < pyNnz; ei++) {
             size_t i = idx[ei];
-            (*_reverseOneSparsity)(i, &pos, &nnz);
+            (*_reverseOneSparsity)(static_cast<unsigned long>(i), &pos, &nnz);
 
             _inHess[1] = &py[ei];
-            int ret = (*_sparseReverseOne)(i, &_inHess[0], &_out[0], _atomicFuncArg);
+            int ret = (*_sparseReverseOne)(static_cast<unsigned long>(i), &_inHess[0], &_out[0], _atomicFuncArg);
 
             CPPADCG_ASSERT_KNOWN(ret == 0, "First-order reverse mode failed.")
 
@@ -614,7 +632,7 @@ public:
             return; //nothing to do
 
         unsigned long const* pos;
-        size_t nnz = 0;
+        unsigned long nnz = 0;
 
         _px.resize(_n);
         Base* compressed = &_px[0];
@@ -626,10 +644,10 @@ public:
 
         for (size_t ej = 0; ej < tx1Nnz; ej++) {
             size_t j = idx[ej];
-            (*_reverseTwoSparsity)(j, &pos, &nnz);
+            (*_reverseTwoSparsity)(static_cast<unsigned long>(j), &pos, &nnz);
 
             in[1] = &tx1[ej];
-            int ret = (*_sparseReverseTwo)(j, &in[0], &_out[0], _atomicFuncArg);
+            int ret = (*_sparseReverseTwo)(static_cast<unsigned long>(j), &in[0], &_out[0], _atomicFuncArg);
 
             CPPADCG_ASSERT_KNOWN(ret == 0, "Second-order reverse mode failed.") // generic failure
 
@@ -660,7 +678,7 @@ public:
         unsigned long nnz;
         (*_jacobianSparsity)(&row, &col, &nnz);
 
-        CppAD::vector<Base> compressed(nnz);
+        CppAD::vector<Base> compressed(static_cast<size_t>(nnz));
 
         if (nnz > 0) {
             _in[0] = x.data();
@@ -721,8 +739,10 @@ public:
         unsigned long nnz;
         (*_jacobianSparsity)(&drow, &dcol, &nnz);
         CPPADCG_ASSERT_KNOWN(nnz == jac.size(), "Invalid number of non-zero elements in Jacobian")
-        *row = drow;
-        *col = dcol;
+        _sparsityRowBuffer.assign(drow, drow + nnz);
+        _sparsityColBuffer.assign(dcol, dcol + nnz);
+        *row = _sparsityRowBuffer.data();
+        *col = _sparsityColBuffer.data();
 
         if (nnz > 0) {
             _in[0] = x.data();
@@ -746,8 +766,10 @@ public:
         unsigned long nnz;
         (*_jacobianSparsity)(&drow, &dcol, &nnz);
         CPPADCG_ASSERT_KNOWN(nnz == jac.size(), "Invalid number of non-zero elements in Jacobian")
-        *row = drow;
-        *col = dcol;
+        _sparsityRowBuffer.assign(drow, drow + nnz);
+        _sparsityColBuffer.assign(dcol, dcol + nnz);
+        *row = _sparsityRowBuffer.data();
+        *col = _sparsityColBuffer.data();
 
         if (nnz > 0) {
             _out[0] = jac.data();
@@ -778,7 +800,7 @@ public:
         unsigned long nnz;
         (*_hessianSparsity)(&row, &col, &nnz);
 
-        CppAD::vector<Base> compressed(nnz);
+        CppAD::vector<Base> compressed(static_cast<size_t>(nnz));
         if (nnz > 0) {
             _inHess[0] = x.data();
             _inHess[1] = w.data();
@@ -844,8 +866,10 @@ public:
         unsigned long nnz;
         (*_hessianSparsity)(&drow, &dcol, &nnz);
         CPPADCG_ASSERT_KNOWN(nnz == hess.size(), "Invalid number of non-zero elements in Hessian")
-        *row = drow;
-        *col = dcol;
+        _sparsityRowBuffer.assign(drow, drow + nnz);
+        _sparsityColBuffer.assign(dcol, dcol + nnz);
+        *row = _sparsityRowBuffer.data();
+        *col = _sparsityColBuffer.data();
 
         if (nnz > 0) {
             _inHess[0] = x.data();
@@ -871,8 +895,10 @@ public:
         unsigned long nnz;
         (*_hessianSparsity)(&drow, &dcol, &nnz);
         CPPADCG_ASSERT_KNOWN(nnz == hess.size(), "Invalid number of non-zero elements in Hessian")
-        *row = drow;
-        *col = dcol;
+        _sparsityRowBuffer.assign(drow, drow + nnz);
+        _sparsityColBuffer.assign(dcol, dcol + nnz);
+        *row = _sparsityRowBuffer.data();
+        *col = _sparsityColBuffer.data();
 
         if (nnz > 0) {
             std::copy(x.begin(), x.end(), _inHess.begin());
@@ -942,9 +968,13 @@ protected:
 
         // from dynamic library
         const char* dynamicLibBaseName = nullptr;
+        unsigned long dynM = 0;
+        unsigned long dynN = 0;
         unsigned int inSize = 0;
         unsigned int outSize = 0;
-        (*infoFunc)(&dynamicLibBaseName, &_m, &_n, &inSize, &outSize);
+        (*infoFunc)(&dynamicLibBaseName, &dynM, &dynN, &inSize, &outSize);
+        _m = static_cast<size_t>(dynM);
+        _n = static_cast<size_t>(dynN);
 
         _in.resize(inSize);
         _inHess.resize(inSize + 1);
@@ -1116,6 +1146,9 @@ private:
     }
 #ifdef CPPAD_CG_SYSTEM_LINUX
     friend class LinuxDynamicLib<Base>;
+#endif
+#ifdef CPPAD_CG_SYSTEM_WIN
+    friend class WindowsDynamicLib<Base>;
 #endif
     friend class AtomicExternalFunctionWrapper<Base>;
 };

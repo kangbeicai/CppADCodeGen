@@ -220,15 +220,19 @@ void ModelCSourceGen<Base>::generateAtomicFuncNames() {
     _cache.str("");
     LanguageC<Base>::printFunctionDeclaration(_cache, "void", funcName, {"const char*** names",
                                                                          "unsigned long* n"});
-    _cache << " {\n"
-            "   static const char* atomic[" << n << "] = {";
-    for (size_t i = 0; i < n; i++) {
-        if (i > 0) _cache << ", ";
-        _cache << "\"" << _atomicFunctions[i] << "\"";
+    _cache << " {\n";
+    if (n == 0) {
+        _cache << "   *names = 0;\n";
+    } else {
+        _cache << "   static const char* atomic[" << n << "] = {";
+        for (size_t i = 0; i < n; i++) {
+            if (i > 0) _cache << ", ";
+            _cache << "\"" << _atomicFunctions[i] << "\"";
+        }
+        _cache << "};\n"
+                "   *names = atomic;\n";
     }
-    _cache << "};\n"
-            "   *names = atomic;\n"
-            "   *n = " << n << ";\n"
+    _cache << "   *n = " << n << ";\n"
             "}\n\n";
 
     _sources[funcName + ".c"] = _cache.str();

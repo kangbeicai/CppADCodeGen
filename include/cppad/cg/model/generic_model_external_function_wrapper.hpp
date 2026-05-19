@@ -15,6 +15,8 @@
  * Author: Joao Leal
  */
 
+#include <vector>
+
 namespace CppAD {
 namespace cg {
 
@@ -22,6 +24,16 @@ template<class Base>
 class GenericModelExternalFunctionWrapper : public ExternalFunctionWrapper<Base> {
 private:
     GenericModel<Base>* model_;
+    std::vector<size_t> idxBuffer_;
+
+    inline const size_t* convertIndexBuffer(const unsigned long* idx, unsigned long nnz) {
+        idxBuffer_.resize(static_cast<size_t>(nnz));
+        for (unsigned long i = 0; i < nnz; ++i) {
+            idxBuffer_[static_cast<size_t>(i)] = static_cast<size_t>(idx[i]);
+        }
+        return idxBuffer_.data();
+    }
+
 public:
 
     inline GenericModelExternalFunctionWrapper(GenericModel<Base>& model) :
@@ -50,9 +62,10 @@ public:
         } else if (p == 1) {
             CPPADCG_ASSERT_KNOWN(tx[1].sparse, "independent Taylor array must be sparse");
             Base* tx1 = static_cast<Base*> (tx[1].data);
+            const size_t* txIdx = convertIndexBuffer(tx[1].idx, tx[1].nnz);
 
             model_->ForwardOne(x,
-                               tx[1].nnz, tx[1].idx, tx1,
+                               tx[1].nnz, txIdx, tx1,
                                y);
             return true;
         }
@@ -74,10 +87,11 @@ public:
         if (p == 0) {
             CPPADCG_ASSERT_KNOWN(py[0].sparse, "dependent partials array must be sparse");
             Base* pyb = static_cast<Base*> (py[0].data);
+            const size_t* pyIdx = convertIndexBuffer(py[0].idx, py[0].nnz);
 
             model_->ReverseOne(x,
                                pxb,
-                               py[0].nnz, py[0].idx, pyb);
+                               py[0].nnz, pyIdx, pyb);
             return true;
 
         } else if (p == 1) {
@@ -87,9 +101,10 @@ public:
             CPPADCG_ASSERT_KNOWN(py[0].nnz == 0, "first order dependent partials must be zero");
             CPPADCG_ASSERT_KNOWN(!py[1].sparse, "independent partials array must be dense");
             ArrayView<const Base> py2(static_cast<Base*> (py[1].data), py[1].size);
+            const size_t* txIdx = convertIndexBuffer(tx[1].idx, tx[1].nnz);
 
             model_->ReverseTwo(x,
-                               tx[1].nnz, tx[1].idx, tx1,
+                               tx[1].nnz, txIdx, tx1,
                                pxb,
                                py2);
             return true;
