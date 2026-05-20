@@ -1086,6 +1086,7 @@ protected:
 
         _code.str("");
         _ss.str("");
+        _atomicFuncArrays.clear();
     }
 
     bool createsNewVariable(const Node& var,
