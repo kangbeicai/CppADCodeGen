@@ -4,6 +4,7 @@
 /build-cmake
 /_install
 /cmake-build-debug
+/out
 /obj-x86_64-linux-gnu
 
 # log files
@@ -55,6 +56,7 @@ junk.sh
 
 # IDE files
 /nbproject/
+/.vs/
 /.idea/
 /.kdev4/
 *.kdev4
